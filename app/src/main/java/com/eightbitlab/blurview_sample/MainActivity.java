@@ -6,12 +6,17 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.SeekBar;
 
+import androidx.activity.ComponentDialog;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
@@ -25,12 +30,17 @@ import eightbitlab.com.blurview.BlurView;
 
 public class MainActivity extends AppCompatActivity {
 
+    private static final float DEFAULT_BLUR_RADIUS = 25f;
+    private static final float MIN_BLUR_RADIUS = 4f;
+    private static final float BLUR_RADIUS_STEP = 4f;
+
     private ViewPager viewPager;
     private BlurTarget target;
     private TabLayout tabLayout;
     private BlurView bottomBlurView;
     private BlurView topBlurView;
     private SeekBar radiusSeekBar;
+    private Button showDialogButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -39,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
         initView();
         setupBlurView();
         setupViewPager();
+        setupDialogButton();
         EdgeToEdge.enable(this);
 
         ViewCompat.setOnApplyWindowInsetsListener(bottomBlurView, (v, windowInsets) -> {
@@ -58,6 +69,7 @@ public class MainActivity extends AppCompatActivity {
         bottomBlurView = findViewById(R.id.bottomBlurView);
         topBlurView = findViewById(R.id.topBlurView);
         target = findViewById(R.id.target);
+        showDialogButton = findViewById(R.id.showDialogButton);
         // Rounded corners + casting elevation shadow with transparent background
         topBlurView.setClipToOutline(true);
         topBlurView.setOutlineProvider(new ViewOutlineProvider() {
@@ -77,32 +89,61 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupBlurView() {
-        final float radius = 25f;
-        final float minBlurRadius = 4f;
-        final float step = 4f;
-
         //set background, if your root layout doesn't have one
         final Drawable windowBackground = getWindow().getDecorView().getBackground();
         topBlurView.setupWith(target)
                 .setFrameClearDrawable(windowBackground)
-                .setBlurRadius(radius);
+                .setBlurRadius(DEFAULT_BLUR_RADIUS);
 
         bottomBlurView.setupWith(target)
                 .setFrameClearDrawable(windowBackground)
-                .setBlurRadius(radius);
+                .setBlurRadius(DEFAULT_BLUR_RADIUS);
 
-        int initialProgress = (int) (radius * step);
+        int initialProgress = (int) (DEFAULT_BLUR_RADIUS * BLUR_RADIUS_STEP);
         radiusSeekBar.setProgress(initialProgress);
 
         radiusSeekBar.setOnSeekBarChangeListener(new SeekBarListenerAdapter() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                float blurRadius = progress / step;
-                blurRadius = Math.max(blurRadius, minBlurRadius);
+                float blurRadius = getCurrentBlurRadius();
                 topBlurView.setBlurRadius(blurRadius);
                 bottomBlurView.setBlurRadius(blurRadius);
             }
         });
+    }
+
+    private void setupDialogButton() {
+        showDialogButton.setOnClickListener(v -> showFullscreenBlurDialog());
+    }
+
+    private void showFullscreenBlurDialog() {
+        var dialog = new ComponentDialog(this, R.style.FullScreenDialog);
+        dialog.setContentView(R.layout.dialog_fullscreen_blur);
+
+        BlurView dialogBlurView = dialog.findViewById(R.id.dialogBlurView);
+        dialogBlurView.setupWith(target)
+                .setFrameClearDrawable(getWindow().getDecorView().getBackground())
+                .setBlurRadius(getCurrentBlurRadius());
+
+        Button closeDialogButton = dialog.findViewById(R.id.closeDialogButton);
+        closeDialogButton.setOnClickListener(v -> dialog.dismiss());
+
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        dialog.show();
+        window = dialog.getWindow();
+        if (window != null) {
+            WindowCompat.enableEdgeToEdge(window);
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        }
+    }
+
+
+    private float getCurrentBlurRadius() {
+        float blurRadius = radiusSeekBar.getProgress() / BLUR_RADIUS_STEP;
+        return Math.max(blurRadius, MIN_BLUR_RADIUS);
     }
 
     static class ViewPagerAdapter extends FragmentPagerAdapter {
