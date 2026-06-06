@@ -65,6 +65,10 @@ public class RenderNodeBlurController implements BlurController {
         saveOnScreenLocation();
 
         if (canvas.isHardwareAccelerated()) {
+            if (!target.renderNode.hasDisplayList()) {
+                target.postInvalidate();
+                blurView.postInvalidate();
+            }
             hardwarePath(canvas);
         } else {
             // Rendering on a software canvas.
